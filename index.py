@@ -50,8 +50,8 @@ options = vision.HandLandmarkerOptions(base_options=baseOption, num_hands=2)
 detector = vision.HandLandmarker.create_from_options(options)
 
 
-cap = cv2.VideoCapture("handsVideo2.mp4")
-
+# cap = cv2.VideoCapture("handsVideo2.mp4")
+cap = cv2.VideoCapture(0)
 
 while True:
   ret, frame = cap.read()
