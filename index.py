@@ -2,74 +2,61 @@ import cv2
 import mediapipe as mp
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
+import numpy as np
 
+mp_hands = mp.tasks.vision.HandLandmarksConnections
+mp_drawing = mp.tasks.vision.drawing_utils
+mp_drawing_styles = mp.tasks.vision.drawing_styles
+
+MARGIN = 10  # pixels
+FONT_SIZE = 1
+FONT_THICKNESS = 1
+HANDEDNESS_TEXT_COLOR = (88, 205, 54) # vibrant green
+
+def draw_landmarks_on_image(rgb_image, detection_result):
+  hand_landmarks_list = detection_result.hand_landmarks
+  handedness_list = detection_result.handedness
+  annotated_image = np.copy(rgb_image)
+
+  # Loop through the detected hands to visualize.
+  for idx in range(len(hand_landmarks_list)):
+    hand_landmarks = hand_landmarks_list[idx]
+    handedness = handedness_list[idx]
+
+    # Draw the hand landmarks.
+    mp_drawing.draw_landmarks(
+      annotated_image,
+      hand_landmarks,
+      mp_hands.HAND_CONNECTIONS,
+      mp_drawing_styles.get_default_hand_landmarks_style(),
+      mp_drawing_styles.get_default_hand_connections_style())
+
+    # Get the top left corner of the detected hand's bounding box.
+    height, width, _ = annotated_image.shape
+    x_coordinates = [landmark.x for landmark in hand_landmarks]
+    y_coordinates = [landmark.y for landmark in hand_landmarks]
+    text_x = int(min(x_coordinates) * width)
+    text_y = int(min(y_coordinates) * height) - MARGIN
+
+    # Draw handedness (left or right hand) on the image.
+    cv2.putText(annotated_image, f"{handedness[0].category_name}",
+                (text_x, text_y), cv2.FONT_HERSHEY_DUPLEX,
+                FONT_SIZE, HANDEDNESS_TEXT_COLOR, FONT_THICKNESS, cv2.LINE_AA)
+
+  return annotated_image
 
 baseOption = python.BaseOptions(model_asset_path='hand_landmarker.task')
 options = vision.HandLandmarkerOptions(base_options=baseOption, num_hands=1)
 detector = vision.HandLandmarker.create_from_options(options)
 
-# image = mp.Image.create_from_file("hand_1.jpg")
-# result = detector.detect(image)
-
-# annotated_image = draw_landmarks_on_image(image.numpy_view(), detection_result)
-# cv2_imshow(cv2.cvtColor(annotated_image, cv2.COLOR_RGB2BGR))
-
-# Run detection
+# STEP 3: Load the input image.
 image = mp.Image.create_from_file("hand_1.jpg")
-result = detector.detect(image)
 
-import cv2
+# STEP 4: Detect hand landmarks from the input image.
+detection_result = detector.detect(image)
 
-# Define hand landmark connections (same as MediaPipe Hands)
-HAND_CONNECTIONS = [
-    (0, 1), (1, 2), (2, 3), (3, 4),        # Thumb
-    (0, 5), (5, 6), (6, 7), (7, 8),        # Index finger
-    (5, 9), (9, 10), (10, 11), (11, 12),   # Middle finger
-    (9, 13), (13, 14), (14, 15), (15, 16), # Ring finger
-    (13, 17), (17, 18), (18, 19), (19, 20),# Pinky
-    (0, 17)                                # Palm base to pinky base
-]
-
-def draw_landmarks_on_image(image, detection_result):
-    annotated_image = image.copy()
-    if detection_result.hand_landmarks:
-        for hand_landmarks in detection_result.hand_landmarks:
-            landmark_points = []
-            for idx, landmark in enumerate(hand_landmarks):
-                x = int(landmark.x * image.shape[1])
-                y = int(landmark.y * image.shape[0])
-                landmark_points.append((x, y))
-                # Draw circle
-                cv2.circle(annotated_image, (x, y), 4, (0, 255, 0), -1)
-                # Add landmark index number
-                cv2.putText(
-                    annotated_image,
-                    str(idx),
-                    (x + 5, y - 5),
-                    cv2.FONT_HERSHEY_SIMPLEX,
-                    0.4,
-                    (0, 0, 255),
-                    1,
-                    cv2.LINE_AA
-                )
-
-            # Draw lines between connected landmarks
-            for connection in HAND_CONNECTIONS:
-                start_idx, end_idx = connection
-                if start_idx < len(landmark_points) and end_idx < len(landmark_points):
-                    cv2.line(
-                        annotated_image,
-                        landmark_points[start_idx],
-                        landmark_points[end_idx],
-                        (255, 0, 0), 2
-                    )
-    return annotated_image
-
-
-# Convert to numpy and annotate
-annotated_image = draw_landmarks_on_image(image.numpy_view(), result)
-
-# Show image
-cv2.imshow("Hand Landmarks", cv2.cvtColor(annotated_image, cv2.COLOR_RGB2BGR))
+# STEP 5: Process the classification result. In this case, visualize it.
+annotated_image = draw_landmarks_on_image(image.numpy_view(), detection_result)
+colorCorrectedImage = cv2.cvtColor(annotated_image, cv2.COLOR_RGB2BGR)
+cv2.imshow("Image", colorCorrectedImage)
 cv2.waitKey(0)
-cv2.destroyAllWindows()
