@@ -18,8 +18,6 @@ detector = vision.HandLandmarker.create_from_options(options)
 image = mp.Image.create_from_file("hand_1.jpg")
 result = detector.detect(image)
 
-import cv2
-
 # Define hand landmark connections (same as MediaPipe Hands)
 HAND_CONNECTIONS = [
     (0, 1), (1, 2), (2, 3), (3, 4),        # Thumb
